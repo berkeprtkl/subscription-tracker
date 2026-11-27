@@ -1,0 +1,113 @@
+import axios from 'axios';
+import { Platform } from 'react-native';
+import storage from '../utils/storage';
+
+// ─── Temel API Ayarları ────────────────────────────────────────────────────────
+// Android emülatörde 10.0.2.2, iOS / Web simülatörde localhost
+const BASE_URL = Platform.OS === 'android' 
+  ? 'http://10.0.2.2:8080/api' 
+  : 'http://localhost:8080/api';
+
+const api = axios.create({
+  baseURL: BASE_URL,
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// ─── Request Interceptor: Her isteğe JWT token ekle ───────────────────────────
+api.interceptors.request.use(
+  async (config) => {
+    const token = await storage.getItem('jwt_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// ─── Response Interceptor: Hataları merkezi yönet ─────────────────────────────
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (error.response?.status === 401) {
+      // Token süresi dolmuşsa güvenli depodan temizle
+      await storage.deleteItem('jwt_token');
+    }
+    return Promise.reject(error);
+  }
+);
+
+// ─── Auth Servisleri ──────────────────────────────────────────────────────────
+export const authService = {
+  /**
+   * Yeni kullanıcı kaydı.
+   * @param {string} name
+   * @param {string} email
+   * @param {string} password
+   */
+  register: async (name, email, password) => {
+    const response = await api.post('/auth/register', { name, email, password });
+    return response.data;
+  },
+
+  /**
+   * Kullanıcı girişi.
+   * @param {string} email
+   * @param {string} password
+   */
+  login: async (email, password) => {
+    const response = await api.post('/auth/login', { email, password });
+    return response.data;
+  },
+};
+
+// ─── Abonelik Servisleri ──────────────────────────────────────────────────────
+export const subscriptionService = {
+  /**
+   * Tüm abonelikleri listele.
+   */
+  getAll: async () => {
+    const response = await api.get('/subscriptions');
+    return response.data;
+  },
+
+  /**
+   * Yeni abonelik ekle.
+   * @param {Object} subscriptionData
+   */
+  add: async (subscriptionData) => {
+    const response = await api.post('/subscriptions', subscriptionData);
+    return response.data;
+  },
+
+  /**
+   * Abonelik güncelle.
+   * @param {string} id - UUID
+   * @param {Object} subscriptionData
+   */
+  update: async (id, subscriptionData) => {
+    const response = await api.put(`/subscriptions/${id}`, subscriptionData);
+    return response.data;
+  },
+
+  /**
+   * Abonelik sil.
+   * @param {string} id - UUID
+   */
+  delete: async (id) => {
+    await api.delete(`/subscriptions/${id}`);
+  },
+
+  /**
+   * İstatistik verisi: Aylık toplam + kategori dağılımı.
+   */
+  getStats: async () => {
+    const response = await api.get('/subscriptions/stats');
+    return response.data;
+  },
+};
+
+export default api;

@@ -1,0 +1,23 @@
+# Gizli bilgiler
+.env
+.env.*
+!.env.example
+application-local.properties
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Java / Maven
+target/
+*.class
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
