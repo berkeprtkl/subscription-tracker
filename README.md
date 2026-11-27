@@ -1,140 +1,107 @@
-# SubVault 🔐
+# SubVault
 
-> Dijital aboneliklerini ve deneme sürümlerini akıllıca takip et.
+> Dijital aboneliklerini ve deneme sürümlerini takip et.
 
----
-
-## 📁 Proje Yapısı
+## Proje Yapısı
 
 ```
 subscription-tracker/
-├── backend/                    # Spring Boot REST API
-│   ├── pom.xml
-│   └── src/main/java/com/subvault/
-│       ├── SubVaultApplication.java
-│       ├── config/
-│       │   └── SecurityConfig.java        # Spring Security + CORS
-│       ├── controller/
-│       │   ├── AuthController.java        # POST /api/auth/register, /login
-│       │   └── SubscriptionController.java # CRUD + /stats
-│       ├── dto/                           # Request / Response nesneleri
-│       ├── entity/
-│       │   ├── User.java                  # users tablosu
-│       │   └── Subscription.java          # subscriptions tablosu
-│       ├── repository/                    # JPA repository'leri
-│       ├── security/
-│       │   ├── JwtUtil.java               # Token üretme/doğrulama
-│       │   ├── JwtAuthFilter.java         # Her istekte çalışan filtre
-│       │   └── UserDetailsServiceImpl.java
-│       └── service/
-│           ├── AuthService.java           # Register / Login
-│           ├── SubscriptionService.java   # CRUD + İstatistik
-│           └── TrialReminderService.java  # @Scheduled Cron Job
-│
-└── frontend/                   # React Native (Expo)
-    ├── App.js
-    ├── src/
-    │   ├── context/
-    │   │   ├── AuthContext.js   # JWT token + kullanıcı state
-    │   │   └── LanguageContext.js # TR/EN çeviri sistemi
-    │   ├── navigation/
-    │   │   └── AppNavigator.js  # Stack + Tab navigasyon
-    │   ├── screens/
-    │   │   ├── LoginScreen.js
-    │   │   ├── RegisterScreen.js
-    │   │   ├── DashboardScreen.js      # Ana ekran
-    │   │   ├── AddSubscriptionScreen.js # Ekle formu
-    │   │   ├── StatisticsScreen.js     # Pasta grafik
-    │   │   └── SettingsScreen.js       # Dil + Çıkış
-    │   └── services/
-    │       └── api.js           # Axios istemcisi
+├── backend/        # Spring Boot 3.2 REST API (Java 17, PostgreSQL, JWT)
+├── frontend/       # React Native (Expo) mobil/web uygulaması
+└── admin-panel/    # Tek dosyalık admin paneli (index.html)
 ```
 
----
+Backend paketleri (`com.subvault`): `config` (güvenlik, CORS, AdminInitializer), `controller` (Auth, Subscription, Admin), `dto`, `entity` (User, Subscription, Admin, AuditLog), `repository`, `security` (JWT + admin JWT filtreleri), `service` (Auth, Subscription, Admin, AuditLog, TrialReminder).
 
-## 🚀 Kurulum
+Frontend ekranları: Login, Register, Dashboard, Subscriptions, AddSubscription, Statistics, Account, Settings (TR/EN dil desteği).
 
-### 1. PostgreSQL Veritabanı
+## Kurulum
+
+### 1. PostgreSQL
 
 ```sql
 CREATE DATABASE subvault_db;
 ```
 
-### 2. Backend (Spring Boot)
+### 2. Backend
+
+Gizli bilgiler koda yazılmaz; ortam değişkenlerinden veya `backend/.env` dosyasından okunur.
 
 ```bash
 cd backend
-
-# application.properties içindeki bilgileri düzenle:
-# spring.datasource.username=SENIN_KULLANICI_ADIN
-# spring.datasource.password=SENIN_SIFREN
-
-# Maven ile çalıştır:
-./mvnw spring-boot:run
-# veya Windows'ta:
-mvnw.cmd spring-boot:run
+copy .env.example .env      # Windows (Linux/macOS: cp)
+# .env içindeki DB_PASSWORD, JWT_SECRET, ADMIN_USERNAME, ADMIN_PASSWORD değerlerini doldur
+mvnw.cmd spring-boot:run     # Linux/macOS: ./mvnw spring-boot:run
 ```
 
-Backend `http://localhost:8080` adresinde çalışacak.
+Backend `http://localhost:8080` adresinde çalışır. Komutu `backend` klasöründen çalıştır (`.env` oradan okunur).
 
-### 3. Frontend (React Native / Expo)
+| Değişken | Açıklama | Varsayılan |
+|----------|----------|------------|
+| `DB_URL` | JDBC adresi | `jdbc:postgresql://localhost:5432/subvault_db` |
+| `DB_USERNAME` | DB kullanıcısı | `postgres` |
+| `DB_PASSWORD` | DB şifresi | zorunlu |
+| `JWT_SECRET` | JWT imza anahtarı (en az 32 karakter) | zorunlu |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Admin girişi | zorunlu |
+| `JPA_DDL_AUTO` | Hibernate şema modu | `update` |
+| `JPA_SHOW_SQL` | SQL loglama | `false` |
+
+### 3. Frontend
 
 ```bash
 cd frontend
-
-# Bağımlılıkları yükle
 npm install
-
-# Uygulamayı başlat
 npx expo start
 ```
 
-> ⚠️ **Önemli:** `src/services/api.js` dosyasındaki `BASE_URL` değerini güncelle:
-> - Android Emülatör: `http://10.0.2.2:8080/api`
-> - Gerçek cihaz: `http://BILGISAYARIN_IP:8080/api`
-> - iOS Simulator: `http://localhost:8080/api`
+API adresi varsayılan olarak Android emülatörde `http://10.0.2.2:8080/api`, diğerlerinde `http://localhost:8080/api`. Gerçek cihazda `frontend/.env` oluşturup şunu yaz:
 
----
+```
+EXPO_PUBLIC_API_URL=http://BILGISAYARIN_IP:8080/api
+```
 
-## 🔌 API Endpoint'leri
+### 4. Admin paneli
+
+`admin-panel/index.html` dosyasını tarayıcıda aç. Varsayılan backend adresi `http://localhost:8080`; değiştirmek için `index.html?api=http://host:8080` kullan (adres localStorage'a da `subvault_api` anahtarıyla kaydedilebilir).
+
+## Testler
+
+```bash
+cd backend
+mvnw.cmd test
+```
+
+Şu an `JwtUtil` ve `SubscriptionService` için birim testleri var (veritabanı gerektirmez).
+
+## API Endpoint'leri
 
 | Method | URL | Açıklama | Auth |
 |--------|-----|----------|------|
-| POST | `/api/auth/register` | Kayıt | ❌ |
-| POST | `/api/auth/login` | Giriş | ❌ |
-| GET | `/api/subscriptions` | Aboneliklerimi listele | ✅ |
-| POST | `/api/subscriptions` | Abonelik ekle | ✅ |
-| PUT | `/api/subscriptions/{id}` | Abonelik güncelle | ✅ |
-| DELETE | `/api/subscriptions/{id}` | Abonelik sil | ✅ |
-| GET | `/api/subscriptions/stats` | İstatistikler | ✅ |
+| POST | `/api/auth/register` | Kayıt | - |
+| POST | `/api/auth/login` | Giriş | - |
+| POST | `/api/auth/forgot-password` | Şifremi unuttum | - |
+| PUT | `/api/auth/update-profile` | Profil güncelle | Kullanıcı |
+| GET/POST | `/api/subscriptions` | Listele / ekle | Kullanıcı |
+| PUT/DELETE | `/api/subscriptions/{id}` | Güncelle / sil | Kullanıcı |
+| GET | `/api/subscriptions/stats` | İstatistikler | Kullanıcı |
+| POST | `/api/admin/login` | Admin girişi | - |
+| GET | `/api/admin/dashboard` | Genel özet | Admin |
+| GET | `/api/admin/users`, `/users/{id}` | Kullanıcılar | Admin |
+| DELETE | `/api/admin/users/{id}` | Kullanıcı sil | Admin |
+| GET | `/api/admin/audit-logs` | Denetim kayıtları | Admin |
 
----
+## Cron Job
 
-## 📱 Ekranlar
+`TrialReminderService` her gün 08:00'de deneme süresi 2 gün sonra biten abonelikleri bulur ve log basar. E-posta gönderimi şimdilik bilinçli olarak kapalıdır (kod yorum satırında).
 
-| Ekran | Açıklama |
-|-------|----------|
-| **Login** | JWT ile giriş |
-| **Register** | Yeni hesap |
-| **Dashboard** | Aylık toplam + yaklaşan ödemeler listesi |
-| **Abonelik Ekle** | Form (platform, fiyat, döngü, deneme toggle) |
-| **İstatistikler** | Pasta grafik + kategori dağılımı |
-| **Ayarlar** | TR/EN dil seçimi + çıkış |
+## Bilinen Eksikler
 
----
+- E-posta gönderimi kapalı (kullanıcılara açılmayacak).
+- `frontend/assets` içindeki ikon/splash dosyaları placeholder.
+- Yayın öncesi: tüm gizli değerleri yenile, `JPA_DDL_AUTO=validate` kullan, CORS'u kısıtla.
 
-## ⏰ Cron Job
+## Teknoloji Yığını
 
-`TrialReminderService` her gün **08:00'de** çalışır:
-- `is_trial = true` olan abonelikleri kontrol eder
-- `trial_end_date` **tam 2 gün sonraya** denk gelenleri bulur
-- Terminale uyarı logu basar
-- İleride: E-posta entegrasyonu eklenecek
+**Backend:** Java 17 · Spring Boot 3.2 · Spring Security 6 · JWT (jjwt 0.12) · PostgreSQL · JPA/Hibernate
 
----
-
-## 🛠️ Teknoloji Yığını
-
-**Backend:** Java 17 · Spring Boot 3.2 · Spring Security 6 · JWT (jjwt 0.12) · PostgreSQL · JPA/Hibernate · Lombok
-
-**Frontend:** React Native · Expo · React Navigation v6 · Axios · react-native-chart-kit · expo-secure-store · date-fns
+**Frontend:** React Native · Expo · React Navigation · Axios · react-native-chart-kit · expo-secure-store · date-fns

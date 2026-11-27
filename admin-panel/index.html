@@ -318,7 +318,11 @@
 </div>
 
 <script>
-const API = 'http://localhost:8080/api/admin';
+// Backend adresi: ?api=http://host:8080 ile veya localStorage('subvault_api') ile değiştirilebilir.
+const API_BASE = (new URLSearchParams(location.search).get('api')
+  || localStorage.getItem('subvault_api')
+  || 'http://localhost:8080').replace(/\/+$/, '');
+const API = API_BASE + '/api/admin';
 let adminToken = null;
 let currentPage = { users: 0, logs: 0 };
 let searchTimers = {};
