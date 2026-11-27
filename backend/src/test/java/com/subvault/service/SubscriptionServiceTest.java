@@ -106,3 +106,4 @@ class SubscriptionServiceTest {
         verify(subscriptionRepository).delete(sub);
     }
 }
+
