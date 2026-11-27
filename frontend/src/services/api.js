@@ -4,9 +4,12 @@ import storage from '../utils/storage';
 
 // ─── Temel API Ayarları ────────────────────────────────────────────────────────
 // Android emülatörde 10.0.2.2, iOS / Web simülatörde localhost
-const BASE_URL = Platform.OS === 'android' 
-  ? 'http://10.0.2.2:8080/api' 
+// Gerçek cihaz / yayın için frontend/.env içinde EXPO_PUBLIC_API_URL tanımla
+// (örn. http://192.168.1.20:8080/api). Tanımsızsa aşağıdaki varsayılanlar kullanılır.
+const DEFAULT_URL = Platform.OS === 'android'
+  ? 'http://10.0.2.2:8080/api'
   : 'http://localhost:8080/api';
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_URL;
 
 const api = axios.create({
   baseURL: BASE_URL,
