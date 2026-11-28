@@ -58,25 +58,25 @@ export default function RegisterScreen({ navigation }) {
   const handleRegister = async () => {
     // 1. Boş Alan Kontrolü
     if (!name.trim() || !email.trim() || !password.trim() || !confirmPassword.trim()) {
-      displayAlert(t.error || 'Hata', 'Lütfen tüm alanları doldurun.');
+      displayAlert(t.error, t.fillAllFieldsMsg);
       return;
     }
 
     // 2. E-Posta Format Kontrolü
     if (!isValidEmail(email.trim())) {
-      displayAlert(t.error || 'Hata', 'Lütfen geçerli bir e-posta adresi girin (örn: ornek@gmail.com).');
+      displayAlert(t.error, t.invalidEmailMsg);
       return;
     }
 
-    // 3. Şifre Uzunluk Kontrolü
-    if (password.length < 6) {
-      displayAlert(t.error || 'Hata', 'Şifre en az 6 karakter olmalıdır.');
+    // 3. Şifre Uzunluk Kontrolü (Backend ile uyumlu: en az 8 karakter)
+    if (password.length < 8) {
+      displayAlert(t.error, t.passwordMinMsg);
       return;
     }
 
     // 4. Şifre Eşleşme Kontrolü
     if (password !== confirmPassword) {
-      displayAlert(t.error || 'Hata', 'Girdiğiniz şifreler birbiriyle eşleşmiyor.');
+      displayAlert(t.error, t.passwordMismatchMsg);
       return;
     }
 
@@ -84,25 +84,21 @@ export default function RegisterScreen({ navigation }) {
     try {
       await register(name.trim(), email.trim(), password);
     } catch (error) {
-      console.log('=== REGISTER ERROR ===', error.response?.data);
-
-      let customMessage = 'Kayıt başarısız. Lütfen tekrar deneyin.';
+      let customMessage = t.registerFailedMsg;
       const serverMsg = error.response?.data?.message || error.message;
 
       if (serverMsg) {
         if (
           serverMsg.includes('zaten kullanılıyor') ||
-          serverMsg.includes('already exists') ||
-          serverMsg.toLowerCase().includes('email') ||
-          serverMsg.toLowerCase().includes('e-posta')
+          serverMsg.includes('already exists')
         ) {
-          customMessage = 'Bu e-posta adresiyle zaten kayıtlı bir hesap bulunmaktadır. Lütfen giriş yapın veya farklı bir e-posta adresi deneyin.';
+          customMessage = t.emailAlreadyUsedMsg;
         } else {
           customMessage = serverMsg;
         }
       }
 
-      displayAlert(t.error || 'Kayıt Başarısız', customMessage, 'error');
+      displayAlert(t.error, customMessage, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -126,7 +122,7 @@ export default function RegisterScreen({ navigation }) {
             <Ionicons name="person-add" size={36} color="#FFFFFF" />
           </LinearGradient>
           <Text style={styles.appName}>SubVault</Text>
-          <Text style={styles.tagline}>Hesap oluştur, takibe başla</Text>
+          <Text style={styles.tagline}>{t.taglineRegister}</Text>
         </View>
 
         {/* ─── Form Kartı ─── */}
@@ -185,7 +181,7 @@ export default function RegisterScreen({ navigation }) {
             <Ionicons name="key-outline" size={18} color={COLORS.textSecondary} style={styles.inputIcon} />
             <TextInput
               style={[styles.input, { flex: 1 }]}
-              placeholder="Şifre Tekrarı"
+              placeholder={t.confirmPassword}
               placeholderTextColor={COLORS.textSecondary}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
@@ -257,7 +253,7 @@ export default function RegisterScreen({ navigation }) {
               ]}
               onPress={() => setAlertVisible(false)}
             >
-              <Text style={styles.alertButtonText}>Tamam</Text>
+              <Text style={styles.alertButtonText}>{t.ok}</Text>
             </TouchableOpacity>
           </View>
         </View>

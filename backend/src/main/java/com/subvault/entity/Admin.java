@@ -23,6 +23,7 @@ public class Admin {
     @Column(unique = true, nullable = false)
     private String username;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 

@@ -14,6 +14,8 @@ const COLORS = {
   background: '#0F0F1A',
   card: '#1A1A2E',
   primary: '#7C3AED',
+  accent: '#06D6A0',
+  warning: '#F59E0B',
   text: '#FFFFFF',
   textSecondary: '#8892A4',
   border: '#2A2A3E',
@@ -24,6 +26,13 @@ const PIE_COLORS = [
   '#7C3AED', '#06D6A0', '#F59E0B', '#EF4444',
   '#3B82F6', '#8B5CF6', '#10B981', '#EC4899',
 ];
+
+const CURRENCY_META = {
+  TRY: { symbol: '₺', flag: '🇹🇷', color: '#06D6A0' },
+  USD: { symbol: '$', flag: '🇺🇸', color: '#3B82F6' },
+  EUR: { symbol: '€', flag: '🇪🇺', color: '#8B5CF6' },
+  GBP: { symbol: '£', flag: '🇬🇧', color: '#F59E0B' },
+};
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -62,7 +71,14 @@ export default function StatisticsScreen() {
     ? Object.entries(stats.categoryExpenses)
     : [];
 
-  // react-native-chart-kit için veri formatı
+  const currencyEntries = stats?.currencyBreakdown
+    ? Object.entries(stats.currencyBreakdown)
+    : [];
+
+  const hasForeign = Boolean(stats?.hasForeignCurrency);
+  const exchangeRates = stats?.exchangeRates || {};
+
+  // react-native-chart-kit için veri formatı (Tamamı TRY karşılığına normalize edilmiş)
   const pieData = categoryEntries.map(([name, amount], index) => ({
     name: t.categories[name] || name,
     amount: Number(amount),
@@ -87,19 +103,80 @@ export default function StatisticsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ─── Aylık Toplam ─── */}
+        {/* ─── Aylık & Yıllık Hibrit Toplam Kartı ─── */}
         <LinearGradient
-          colors={['#7C3AED22', '#4F46E522']}
+          colors={['#7C3AED28', '#4F46E51A']}
           style={styles.totalCard}
         >
-          <Ionicons name="trending-up" size={28} color={COLORS.primary} />
-          <View style={{ marginLeft: 16 }}>
-            <Text style={styles.totalLabel}>{t.monthlyTotal}</Text>
-            <Text style={styles.totalAmount}>
-              {Number(stats?.monthlyTotal || 0).toFixed(2)}
-            </Text>
+          <View style={styles.totalTopRow}>
+            <View style={styles.totalIconBox}>
+              <Ionicons name="trending-up" size={26} color={COLORS.primary} />
+            </View>
+            <View style={{ flex: 1, marginLeft: 14 }}>
+              <Text style={styles.totalLabel}>{t.monthlyTotal}</Text>
+              <Text style={styles.totalAmount}>
+                {hasForeign ? '≈ ' : ''}{Number(stats?.monthlyTotal || 0).toFixed(2)} ₺
+              </Text>
+              {stats?.formattedBreakdown ? (
+                <View style={styles.breakdownBadge}>
+                  <Ionicons name="swap-horizontal" size={13} color="#A78BFA" />
+                  <Text style={styles.breakdownText}>{stats.formattedBreakdown}</Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          <View style={styles.projectionRow}>
+            <View style={styles.projectionItem}>
+              <Text style={styles.projectionLabel}>{t.yearlyProjectionLabel}</Text>
+              <Text style={styles.projectionVal}>
+                {hasForeign ? '≈ ' : ''}{Number(stats?.yearlyProjection || (Number(stats?.monthlyTotal || 0) * 12)).toFixed(2)} ₺
+              </Text>
+            </View>
+            {hasForeign && (
+              <View style={styles.rateSummaryBox}>
+                <Text style={styles.projectionLabel}>{t.activeExchangeRatesLabel}</Text>
+                <Text style={styles.rateMiniText}>
+                  1$ = {Number(exchangeRates.USD || 34.5).toFixed(2)}₺ • 1€ = {Number(exchangeRates.EUR || 37.5).toFixed(2)}₺
+                </Text>
+              </View>
+            )}
           </View>
         </LinearGradient>
+
+        {/* ─── Döviz Kırılımı Kartları (Hibrit Görünüm) ─── */}
+        {currencyEntries.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>{t.currencyBreakdownLabel}</Text>
+            <View style={styles.currencyGrid}>
+              {currencyEntries.map(([cur, nativeAmt]) => {
+                const meta = CURRENCY_META[cur] || { symbol: cur, flag: '💱', color: COLORS.primary };
+                const rate = Number(exchangeRates[cur] || 1);
+                const tryEq = Number(nativeAmt) * rate;
+                return (
+                  <View key={cur} style={[styles.currencyCard, { borderColor: meta.color + '44' }]}>
+                    <View style={styles.currencyCardTop}>
+                      <Text style={styles.currencyFlag}>{meta.flag}</Text>
+                      <View style={[styles.currencyCodeBadge, { backgroundColor: meta.color + '22' }]}>
+                        <Text style={[styles.currencyCodeText, { color: meta.color }]}>{cur}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.currencyNativeAmt}>
+                      {Number(nativeAmt).toFixed(2)} {meta.symbol}
+                    </Text>
+                    {cur !== 'TRY' ? (
+                      <Text style={styles.currencyTrySub}>
+                        ≈ {tryEq.toFixed(2)} ₺ (1 {meta.symbol} = {rate.toFixed(2)} ₺)
+                      </Text>
+                    ) : (
+                      <Text style={styles.currencyTrySub}>{t.approxTryEquivalent}</Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
 
         {/* ─── Pasta Grafik ─── */}
         {pieData.length === 0 ? (
@@ -131,7 +208,7 @@ export default function StatisticsScreen() {
             </View>
 
             {/* ─── Detay Listesi ─── */}
-            <Text style={styles.sectionTitle}>Detay</Text>
+            <Text style={styles.sectionTitle}>{t.detailsHeader}</Text>
             {categoryEntries.map(([name, amount], index) => {
               const percent = total > 0 ? ((Number(amount) / total) * 100).toFixed(1) : 0;
               return (
@@ -141,7 +218,9 @@ export default function StatisticsScreen() {
                     <Text style={styles.detailName}>{t.categories[name] || name}</Text>
                   </View>
                   <View style={styles.detailRight}>
-                    <Text style={styles.detailAmount}>{Number(amount).toFixed(2)}</Text>
+                    <Text style={styles.detailAmount}>
+                      {hasForeign ? '≈ ' : ''}{Number(amount).toFixed(2)} ₺
+                    </Text>
                     <View style={[styles.percentBadge, { backgroundColor: PIE_COLORS[index % PIE_COLORS.length] + '22' }]}>
                       <Text style={[styles.percentText, { color: PIE_COLORS[index % PIE_COLORS.length] }]}>
                         %{percent}
@@ -165,12 +244,47 @@ const styles = StyleSheet.create({
   headerTitle: { color: COLORS.text, fontSize: 24, fontWeight: '800' },
   scrollContent: { paddingHorizontal: 20, paddingBottom: 40, paddingTop: 8 },
   totalCard: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 20, padding: 20, marginBottom: 24,
+    borderRadius: 20, padding: 20, marginBottom: 22,
     borderWidth: 1, borderColor: '#7C3AED44',
   },
-  totalLabel: { color: COLORS.textSecondary, fontSize: 12, letterSpacing: 0.5, textTransform: 'uppercase' },
+  totalTopRow: { flexDirection: 'row', alignItems: 'center' },
+  totalIconBox: {
+    width: 52, height: 52, borderRadius: 16,
+    backgroundColor: '#7C3AED25', borderWidth: 1, borderColor: '#7C3AED55',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  totalLabel: { color: COLORS.textSecondary, fontSize: 12, letterSpacing: 0.5, textTransform: 'uppercase', fontWeight: '600' },
   totalAmount: { color: COLORS.text, fontSize: 28, fontWeight: '800', marginTop: 2 },
+  breakdownBadge: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
+    gap: 6, marginTop: 6, backgroundColor: '#7C3AED22',
+    borderColor: '#7C3AED55', borderWidth: 1, borderRadius: 12,
+    paddingHorizontal: 10, paddingVertical: 3,
+  },
+  breakdownText: { color: '#DDD6FE', fontSize: 12, fontWeight: '700' },
+  projectionRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#2A2A3E',
+    flexWrap: 'wrap', gap: 10,
+  },
+  projectionItem: { flex: 1, minWidth: 130 },
+  projectionLabel: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '600' },
+  projectionVal: { color: COLORS.accent, fontSize: 15, fontWeight: '800', marginTop: 2 },
+  rateSummaryBox: { alignItems: 'flex-end' },
+  rateMiniText: { color: '#A78BFA', fontSize: 11, fontWeight: '600', marginTop: 2 },
+
+  currencyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
+  currencyCard: {
+    flex: 1, minWidth: '46%', backgroundColor: COLORS.card,
+    borderRadius: 16, padding: 14, borderWidth: 1,
+  },
+  currencyCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  currencyFlag: { fontSize: 20 },
+  currencyCodeBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
+  currencyCodeText: { fontSize: 11, fontWeight: '800' },
+  currencyNativeAmt: { color: COLORS.text, fontSize: 18, fontWeight: '800' },
+  currencyTrySub: { color: COLORS.textSecondary, fontSize: 11, marginTop: 3, fontWeight: '500' },
+
   sectionTitle: {
     color: COLORS.text, fontSize: 16, fontWeight: '700',
     marginBottom: 14, marginTop: 4,

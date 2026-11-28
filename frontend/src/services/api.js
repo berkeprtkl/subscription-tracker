@@ -31,13 +31,24 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// ─── 401 Oturum Düşürücü Callback ────────────────────────────────────────────
+let unauthorizedHandler = null;
+export const setUnauthorizedHandler = (fn) => {
+  unauthorizedHandler = fn;
+};
+
 // ─── Response Interceptor: Hataları merkezi yönet ─────────────────────────────
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 401) {
-      // Token süresi dolmuşsa güvenli depodan temizle
+    const reqUrl = error.config?.url || '';
+    if (error.response?.status === 401 && !reqUrl.includes('/auth/login')) {
+      // Token süresi dolmuşsa veya geçersizse güvenli depodan temizle ve oturumu kapat
       await storage.deleteItem('jwt_token');
+      await storage.deleteItem('user_data');
+      if (unauthorizedHandler) {
+        unauthorizedHandler();
+      }
     }
     return Promise.reject(error);
   }

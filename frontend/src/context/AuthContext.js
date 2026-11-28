@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import storage from '../utils/storage';
-import { authService } from '../services/api';
+import { authService, setUnauthorizedHandler } from '../services/api';
 
 // ─── Context Oluşturma ─────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
@@ -31,6 +31,10 @@ export function AuthProvider({ children }) {
     };
 
     loadStoredAuth();
+    setUnauthorizedHandler(() => {
+      setUser(null);
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   // ─── Giriş işlemi ─────────────────────────────────────────────────────────

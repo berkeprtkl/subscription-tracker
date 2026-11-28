@@ -71,7 +71,7 @@ function getDaysLabel(dateStr, t, language) {
 
   if (isToday(date)) return { label: t.today, urgent: true };
   if (isTomorrow(date)) return { label: t.tomorrow, urgent: true };
-  if (days < 0) return { label: 'Geçti', urgent: true };
+  if (days < 0) return { label: t.overdue, urgent: true };
   if (days <= 7) return { label: `${days} ${t.daysLeft}`, urgent: true };
   return {
     label: format(date, 'd MMM', { locale: language === 'tr' ? tr : enUS }),
@@ -130,6 +130,11 @@ function SubscriptionCard({ item, onDelete, onEdit, t, language }) {
         <Text style={styles.price}>
           {Number(item.price).toFixed(2)} {item.currency}
         </Text>
+        {item.currency && item.currency !== 'TRY' && item.monthlyTryEquivalent != null && (
+          <Text style={styles.tryEqText}>
+            ≈ {Number(item.monthlyTryEquivalent).toFixed(2)} ₺{t.perMonthShort}
+          </Text>
+        )}
         <View style={[styles.dateBadge, urgent && styles.dateBadgeUrgent]}>
           <Text style={[styles.dateLabel, urgent && styles.dateLabelUrgent]}>
             {label}
@@ -165,7 +170,9 @@ export default function DashboardScreen({ navigation }) {
 
   const [subscriptions, setSubscriptions] = useState([]);
   const [monthlyTotal, setMonthlyTotal] = useState(0);
-  const [currency, setCurrency] = useState('TRY');
+  const [formattedBreakdown, setFormattedBreakdown] = useState('');
+  const [hasForeignCurrency, setHasForeignCurrency] = useState(false);
+  const [exchangeRates, setExchangeRates] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -205,7 +212,9 @@ export default function DashboardScreen({ navigation }) {
 
       setSubscriptions(sorted);
       setMonthlyTotal(stats?.monthlyTotal || 0);
-      if (sorted.length > 0) setCurrency(sorted[0].currency);
+      setFormattedBreakdown(stats?.formattedBreakdown || '');
+      setHasForeignCurrency(Boolean(stats?.hasForeignCurrency));
+      setExchangeRates(stats?.exchangeRates || null);
     } catch (error) {
       console.error('Veri yükleme hatası:', error);
     } finally {
@@ -233,8 +242,11 @@ export default function DashboardScreen({ navigation }) {
       setSubscriptions((prev) => prev.filter((s) => s.id !== itemToDelete.id));
       const stats = await subscriptionService.getStats();
       setMonthlyTotal(stats?.monthlyTotal || 0);
+      setFormattedBreakdown(stats?.formattedBreakdown || '');
+      setHasForeignCurrency(Boolean(stats?.hasForeignCurrency));
+      setExchangeRates(stats?.exchangeRates || null);
     } catch (error) {
-      showAlert(t.error, 'Silme işlemi başarısız.');
+      showAlert(t.error, t.subDeleteErrorMsg);
     } finally {
       setDeleteModalVisible(false);
       setItemToDelete(null);
@@ -265,11 +277,11 @@ export default function DashboardScreen({ navigation }) {
   // Tam ekran formda kaydete basınca Onay kutusunu tetikler
   const submitEditForm = () => {
     if (!editPlatformName.trim()) {
-      showAlert(t.error, 'Lütfen platform adını giriniz.');
+      showAlert(t.error, t.enterPlatformMsg);
       return;
     }
     if (editPrice === '' || isNaN(Number(editPrice)) || Number(editPrice) < 0) {
-      showAlert(t.error, 'Lütfen geçerli bir fiyat giriniz.');
+      showAlert(t.error, t.enterValidPriceMsg);
       return;
     }
     // Onay modalını aç
@@ -302,7 +314,7 @@ export default function DashboardScreen({ navigation }) {
       setEditModalVisible(false);
       loadData(); // Verileri yeniler
     } catch (error) {
-      showAlert(t.error, 'Güncelleme işlemi başarısız.');
+      showAlert(t.error, t.subUpdateErrorMsg);
     } finally {
       setConfirmEditModalVisible(false);
       setItemToEdit(null);
@@ -324,6 +336,13 @@ export default function DashboardScreen({ navigation }) {
 
   const activeCount = subscriptions.filter((s) => !s.isTrial).length;
   const trialCount = subscriptions.filter((s) => s.isTrial).length;
+  const expiringTrials = subscriptions.filter((s) => {
+    if (!s.isTrial || !s.trialEndDate) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diff = differenceInDays(new Date(s.trialEndDate), today);
+    return diff >= 0 && diff <= 3;
+  });
 
   return (
     <View style={styles.container}>
@@ -335,9 +354,9 @@ export default function DashboardScreen({ navigation }) {
             <View style={styles.modalIconContainer}>
               <Ionicons name="trash-bin-outline" size={36} color={COLORS.danger} />
             </View>
-            <Text style={styles.modalTitle}>Aboneliği Sil</Text>
+            <Text style={styles.modalTitle}>{t.deleteSubscriptionTitle}</Text>
             <Text style={styles.modalMessage}>
-              {itemToDelete ? `"${itemToDelete.platformName}" aboneliğinizi silmek istediğinize emin misiniz?` : 'Bu aboneliği silmek istediğinize emin misiniz?'}
+              {itemToDelete ? `"${itemToDelete.platformName}" ${t.deleteConfirm}` : t.deleteConfirm}
             </Text>
             <View style={styles.modalButtonRow}>
               <TouchableOpacity style={[styles.modalButton, styles.modalCancelButton]} onPress={() => setDeleteModalVisible(false)} activeOpacity={0.8}>
@@ -359,7 +378,7 @@ export default function DashboardScreen({ navigation }) {
             <TouchableOpacity onPress={() => setEditModalVisible(false)} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={COLORS.text} />
             </TouchableOpacity>
-            <Text style={styles.fullScreenTitle}>Aboneliği Düzenle</Text>
+            <Text style={styles.fullScreenTitle}>{t.editSubscriptionTitle}</Text>
             <View style={{ width: 40 }} />
           </View>
 
@@ -437,16 +456,16 @@ export default function DashboardScreen({ navigation }) {
             {/* Hızlı Tarih Seçim Butonları */}
             <View style={styles.quickDateRow}>
               <TouchableOpacity style={styles.quickDateChip} onPress={() => setEditNextBillingDate(new Date())}>
-                <Text style={styles.quickDateText}>Bugün</Text>
+                <Text style={styles.quickDateText}>{t.today}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.quickDateChip} onPress={() => setEditNextBillingDate(addDays(new Date(), 7))}>
-                <Text style={styles.quickDateText}>+7 Gün</Text>
+                <Text style={styles.quickDateText}>{t.plus7Days}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.quickDateChip} onPress={() => setEditNextBillingDate(addMonths(new Date(), 1))}>
-                <Text style={styles.quickDateText}>+1 Ay</Text>
+                <Text style={styles.quickDateText}>{t.plus1Month}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.quickDateChip} onPress={() => setEditNextBillingDate(addYears(new Date(), 1))}>
-                <Text style={styles.quickDateText}>+1 Yıl</Text>
+                <Text style={styles.quickDateText}>{t.plus1Year}</Text>
               </TouchableOpacity>
             </View>
 
@@ -458,7 +477,7 @@ export default function DashboardScreen({ navigation }) {
                 </View>
                 <View>
                   <Text style={styles.switchLabel}>{t.isTrial}</Text>
-                  <Text style={styles.switchSub}>{editIsTrial ? 'Deneme süresi aktif' : 'Ücretsiz deneme değil'}</Text>
+                  <Text style={styles.switchSub}>{editIsTrial ? t.trialActiveSub : t.trialInactiveSub}</Text>
                 </View>
               </View>
               <Switch
@@ -505,16 +524,16 @@ export default function DashboardScreen({ navigation }) {
 
                 <View style={styles.quickDateRow}>
                   <TouchableOpacity style={[styles.quickDateChip, styles.quickDateChipTrial]} onPress={() => setEditTrialEndDate(addDays(new Date(), 3))}>
-                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>3 Gün</Text>
+                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days3}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.quickDateChip, styles.quickDateChipTrial]} onPress={() => setEditTrialEndDate(addDays(new Date(), 7))}>
-                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>7 Gün</Text>
+                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days7}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.quickDateChip, styles.quickDateChipTrial]} onPress={() => setEditTrialEndDate(addDays(new Date(), 14))}>
-                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>14 Gün</Text>
+                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days14}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.quickDateChip, styles.quickDateChipTrial]} onPress={() => setEditTrialEndDate(addDays(new Date(), 30))}>
-                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>30 Gün</Text>
+                    <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days30}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -541,7 +560,7 @@ export default function DashboardScreen({ navigation }) {
             <TouchableOpacity style={styles.saveButtonContainer} onPress={submitEditForm} activeOpacity={0.85}>
               <LinearGradient colors={['#7C3AED', '#4F46E5']} style={styles.saveButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-                <Text style={styles.saveButtonText}>Güncelle</Text>
+                <Text style={styles.saveButtonText}>{t.updateSubscriptionBtn}</Text>
               </LinearGradient>
             </TouchableOpacity>
 
@@ -556,9 +575,9 @@ export default function DashboardScreen({ navigation }) {
             <View style={[styles.modalIconContainer, { backgroundColor: COLORS.primary + '18' }]}>
               <Ionicons name="help-circle-outline" size={36} color={COLORS.primary} />
             </View>
-            <Text style={styles.modalTitle}>Aboneliği Güncelle</Text>
+            <Text style={styles.modalTitle}>{t.confirmUpdateTitle}</Text>
             <Text style={styles.modalMessage}>
-              Aboneliğinizi güncellemek istediğinizden emin misiniz?
+              {t.confirmUpdateMsg}
             </Text>
             <View style={styles.modalButtonRow}>
               <TouchableOpacity style={[styles.modalButton, styles.modalCancelButton]} onPress={() => setConfirmEditModalVisible(false)} activeOpacity={0.8}>
@@ -598,7 +617,7 @@ export default function DashboardScreen({ navigation }) {
           <View>
             <Text style={styles.greetingTitle}>SubVault</Text>
             <Text style={styles.greeting}>
-              👋 Merhaba, {user?.name?.split(' ')[0] || 'Kullanıcı'}!
+              {t.greetingHello}, {user?.name?.split(' ')[0] || t.defaultUser}!
             </Text>
           </View>
 
@@ -625,23 +644,46 @@ export default function DashboardScreen({ navigation }) {
         >
           <Text style={styles.totalLabel}>{t.monthlyTotal}</Text>
           <Text style={styles.totalAmount}>
-            {Number(monthlyTotal).toFixed(2)} {currency}
+            {hasForeignCurrency ? '≈ ' : ''}{Number(monthlyTotal).toFixed(2)} ₺
           </Text>
+          {formattedBreakdown ? (
+            <View style={styles.breakdownPill}>
+              <Ionicons name="swap-horizontal" size={13} color="#A78BFA" />
+              <Text style={styles.breakdownPillText}>{formattedBreakdown}</Text>
+            </View>
+          ) : null}
+          {hasForeignCurrency && exchangeRates && (
+            <Text style={styles.rateHintText}>
+              1$ ≈ {Number(exchangeRates.USD || 34.5).toFixed(2)}₺ • 1€ ≈ {Number(exchangeRates.EUR || 37.5).toFixed(2)}₺
+            </Text>
+          )}
           <View style={styles.totalMetaRow}>
             <View style={styles.metaChip}>
               <Ionicons name="checkmark-circle" size={13} color={COLORS.accent} />
-              <Text style={styles.metaChipText}>{activeCount} aktif</Text>
+              <Text style={styles.metaChipText}>{activeCount} {t.active.toLowerCase()}</Text>
             </View>
             {trialCount > 0 && (
               <View style={[styles.metaChip, styles.metaChipTrial]}>
                 <Ionicons name="flask" size={13} color={COLORS.warning} />
                 <Text style={[styles.metaChipText, { color: COLORS.warning }]}>
-                  {trialCount} deneme
+                  {trialCount} {t.trial.toLowerCase()}
                 </Text>
               </View>
             )}
           </View>
         </LinearGradient>
+
+        {expiringTrials.length > 0 && (
+          <View style={{ marginTop: 12, backgroundColor: '#F59E0B1A', borderWidth: 1, borderColor: '#F59E0B55', borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Ionicons name="notifications" size={20} color={COLORS.warning} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: COLORS.warning, fontSize: 12, fontWeight: '700' }}>{t.trialReminderBannerTitle}</Text>
+              <Text style={{ color: COLORS.textSecondary, fontSize: 11, marginTop: 2 }}>
+                {expiringTrials.map(x => x.platformName).join(', ')} ({expiringTrials.length}) {t.trialReminderBannerDesc}
+              </Text>
+            </View>
+          </View>
+        )}
       </LinearGradient>
 
       {/* ─── Yaklaşan Ödemeler / Boş Durum ─── */}
@@ -650,7 +692,7 @@ export default function DashboardScreen({ navigation }) {
           <Text style={styles.sectionTitle}>{t.upcomingPayments}</Text>
           {subscriptions.length > 0 && (
             <TouchableOpacity onPress={() => navigation.navigate('Subscriptions')}>
-              <Text style={styles.seeAllText}>Tümünü Gör ({subscriptions.length})</Text>
+              <Text style={styles.seeAllText}>{t.seeAll} ({subscriptions.length})</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -662,7 +704,7 @@ export default function DashboardScreen({ navigation }) {
             </View>
             <Text style={styles.emptyText}>{t.noSubscriptions}</Text>
             <Text style={styles.emptyDesc}>
-              Aboneliklerini ekleyerek aylık harcamalarını ve ödeme günlerini anında takip et.
+              {t.emptySubDesc}
             </Text>
 
             {/* İlk Aboneliğini Ekle Butonu */}
@@ -866,6 +908,9 @@ const styles = StyleSheet.create({
   totalCard: { borderRadius: 20, padding: 22, borderWidth: 1, borderColor: '#7C3AED44', alignItems: 'center' },
   totalLabel: { color: COLORS.textSecondary, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 6, fontWeight: '600' },
   totalAmount: { color: COLORS.text, fontSize: 38, fontWeight: '800', letterSpacing: -1 },
+  breakdownPill: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, backgroundColor: '#7C3AED22', borderColor: '#7C3AED55', borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4 },
+  breakdownPillText: { color: '#DDD6FE', fontSize: 12, fontWeight: '700' },
+  rateHintText: { color: COLORS.textSecondary, fontSize: 10, marginTop: 4, fontWeight: '500' },
   totalMetaRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
   metaChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: COLORS.card, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: COLORS.border },
   metaChipTrial: { borderColor: COLORS.warning + '44' },
@@ -894,6 +939,7 @@ const styles = StyleSheet.create({
   trialBadgeText: { color: '#F59E0B', fontSize: 10, fontWeight: '600' },
   cardRight: { alignItems: 'flex-end', marginLeft: 8 },
   price: { color: COLORS.text, fontSize: 14, fontWeight: '700' },
+  tryEqText: { color: '#A78BFA', fontSize: 10, fontWeight: '600', marginTop: 2 },
   dateBadge: { marginTop: 4, backgroundColor: COLORS.border, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   dateBadgeUrgent: { backgroundColor: '#EF444422', borderWidth: 1, borderColor: '#EF444466' },
   dateLabel: { color: COLORS.textSecondary, fontSize: 11, fontWeight: '500' },

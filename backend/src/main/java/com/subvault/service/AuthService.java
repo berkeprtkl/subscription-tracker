@@ -61,9 +61,9 @@ public class AuthService {
         String name = request.getName().trim();
         String password = request.getPassword();
 
-        if (password.length() < 8) {
+        if (password.length() < 8 || password.length() > 72) {
             throw new IllegalArgumentException(
-                    "Şifre en az 8 karakter olmalıdır.");
+                    "Şifre en az 8, en fazla 72 karakter olmalıdır.");
         }
 
         if (userRepository.existsByEmail(email)) {
@@ -199,9 +199,9 @@ public class AuthService {
         if (StringUtils.hasText(request.getNewPassword())) {
             String newPassword = request.getNewPassword();
 
-            if (newPassword.length() < 8) {
+            if (newPassword.length() < 8 || newPassword.length() > 72) {
                 throw new IllegalArgumentException(
-                        "Yeni şifre en az 8 karakter olmalıdır.");
+                        "Yeni şifre en az 8, en fazla 72 karakter olmalıdır.");
             }
 
             // Yeni şifre hiçbir zaman düz metin olarak kaydedilmez.

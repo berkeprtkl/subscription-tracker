@@ -1,5 +1,7 @@
 package com.subvault.security;
 
+import com.subvault.entity.Admin;
+import com.subvault.repository.AdminRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,15 +18,17 @@ import java.util.List;
 
 /**
  * /api/admin/** endpoint'leri için özel JWT filtresi.
- * Sadece admin JWT token'larına (role=ADMIN claim'i olan) izin verir.
+ * Sadece admin JWT token'larına (role=ADMIN claim'i olan) ve veritabanında aktif/kilitsiz olan adminlere izin verir.
  */
 @Component
 public class AdminJwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final AdminRepository adminRepository;
 
-    public AdminJwtAuthFilter(JwtUtil jwtUtil) {
+    public AdminJwtAuthFilter(JwtUtil jwtUtil, AdminRepository adminRepository) {
         this.jwtUtil = jwtUtil;
+        this.adminRepository = adminRepository;
     }
 
     @Override
@@ -62,6 +66,13 @@ public class AdminJwtAuthFilter extends OncePerRequestFilter {
 
             if (username == null) {
                 sendUnauthorized(response, "Geçersiz token.");
+                return;
+            }
+
+            // Admin veritabanında hala mevcut, aktif ve kilitsiz mi kontrol et
+            Admin admin = adminRepository.findByUsername(username.toLowerCase()).orElse(null);
+            if (admin == null || !admin.isActive() || admin.isLocked()) {
+                sendUnauthorized(response, "Admin hesabı pasif veya kilitli.");
                 return;
             }
 

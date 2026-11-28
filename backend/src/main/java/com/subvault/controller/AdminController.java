@@ -71,15 +71,33 @@ public class AdminController {
     // ─── Users ───────────────────────────────────────────────────────────────────
 
     /**
-     * GET /api/admin/users?page=0&size=20&search=...
-     * Tüm kullanıcıları listeler.
+     * GET /api/admin/users?page=0&size=20&search=...&days=7
+     * Tüm kullanıcıları veya son X gündeki yeni kullanıcıları listeler.
      */
     @GetMapping("/users")
     public ResponseEntity<?> getUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(adminService.getUsers(page, size, search));
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer days) {
+        return ResponseEntity.ok(adminService.getUsers(page, size, search, days));
+    }
+
+    // ─── Subscriptions ───────────────────────────────────────────────────────────
+
+    /**
+     * GET /api/admin/subscriptions?page=0&size=20&search=...&category=...&billingCycle=...&isTrial=...
+     * Sistemdeki tüm abonelikleri detaylı olarak listeler.
+     */
+    @GetMapping("/subscriptions")
+    public ResponseEntity<?> getSubscriptions(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String billingCycle,
+            @RequestParam(required = false) Boolean isTrial) {
+        return ResponseEntity.ok(adminService.getSubscriptions(page, size, search, category, billingCycle, isTrial));
     }
 
     /**
@@ -119,8 +137,8 @@ public class AdminController {
     // ─── Audit Logs ───────────────────────────────────────────────────────────────
 
     /**
-     * GET /api/admin/audit-logs?page=0&size=50&search=...&actorType=USER&success=true
-     * Audit log listesi (sayfalı, filtrelenmiş).
+     * GET /api/admin/audit-logs?page=0&size=50&search=...&actorType=USER&success=true&action=LOGIN&hours=24
+     * Audit log listesi (sayfalı, çoklu filtre destekli).
      */
     @GetMapping("/audit-logs")
     public ResponseEntity<?> getAuditLogs(
@@ -128,8 +146,24 @@ public class AdminController {
             @RequestParam(defaultValue = "50") int size,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String actorType,
-            @RequestParam(required = false) Boolean success) {
-        return ResponseEntity.ok(adminService.getAuditLogs(page, size, search, actorType, success));
+            @RequestParam(required = false) Boolean success,
+            @RequestParam(required = false) String action,
+            @RequestParam(required = false) Integer hours) {
+        return ResponseEntity.ok(adminService.getAuditLogs(page, size, search, actorType, success, action, hours));
+    }
+
+    /**
+     * GET /api/admin/audit-logs/{logId}
+     * Tek bir audit log kaydının tüm detaylarını, değişikliklerini ve ilişkili kullanıcı/kaynak bilgisini döner.
+     */
+    @GetMapping("/audit-logs/{logId}")
+    public ResponseEntity<?> getAuditLogDetail(@PathVariable UUID logId) {
+        try {
+            return ResponseEntity.ok(adminService.getAuditLogDetail(logId));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("error", e.getMessage()));
+        }
     }
 
     // ─── Health check ─────────────────────────────────────────────────────────────

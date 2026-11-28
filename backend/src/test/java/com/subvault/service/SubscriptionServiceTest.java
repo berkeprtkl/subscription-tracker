@@ -105,5 +105,45 @@ class SubscriptionServiceTest {
         service.deleteSubscription("owner@x.com", subId);
         verify(subscriptionRepository).delete(sub);
     }
+
+    @Test
+    void hybridMultiCurrencyStatsCalculatesTryTotalAndNativeBreakdown() {
+        Subscription trySub = Subscription.builder()
+                .id(UUID.randomUUID())
+                .user(owner)
+                .platformName("Netflix")
+                .price(new BigDecimal("200.00"))
+                .currency("TRY")
+                .billingCycle(BillingCycle.MONTHLY)
+                .category("Streaming")
+                .isTrial(false)
+                .build();
+
+        Subscription eurSub = Subscription.builder()
+                .id(UUID.randomUUID())
+                .user(owner)
+                .platformName("Spotify Family")
+                .price(new BigDecimal("20.00"))
+                .currency("EUR")
+                .billingCycle(BillingCycle.MONTHLY)
+                .category("Music")
+                .isTrial(false)
+                .build();
+
+        when(userRepository.findByEmail("owner@x.com")).thenReturn(Optional.of(owner));
+        when(subscriptionRepository.findByUser(owner)).thenReturn(java.util.List.of(trySub, eurSub));
+
+        java.util.Map<String, Object> stats = service.getFullStats("owner@x.com");
+
+        assertNotNull(stats);
+        assertTrue((Boolean) stats.get("hasForeignCurrency"));
+        String breakdownText = (String) stats.get("formattedBreakdown");
+        assertTrue(breakdownText.contains("200.00 ₺"));
+        assertTrue(breakdownText.contains("20.00 €"));
+
+        BigDecimal monthlyTotal = (BigDecimal) stats.get("monthlyTotal");
+        // 200 TRY + (20 EUR * rate > 30) => total must be > 800 TRY
+        assertTrue(monthlyTotal.compareTo(new BigDecimal("800.00")) > 0);
+    }
 }
 

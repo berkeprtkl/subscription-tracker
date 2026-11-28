@@ -83,15 +83,15 @@ export default function AddSubscriptionScreen({ route, navigation }) {
 
   const handleSave = async () => {
     if (!platformName.trim()) {
-      showAlert(t.error, 'Lütfen platform adını giriniz.');
+      showAlert(t.error, t.enterPlatformMsg);
       return;
     }
     if (price === '' || isNaN(Number(price)) || Number(price) < 0) {
-      showAlert(t.error, 'Lütfen geçerli bir fiyat giriniz.');
+      showAlert(t.error, t.enterValidPriceMsg);
       return;
     }
     if (isTrial && !trialEndDate) {
-      showAlert(t.error, 'Deneme sürümü için lütfen bitiş tarihini seçiniz.');
+      showAlert(t.error, t.selectTrialEndMsg);
       return;
     }
 
@@ -114,7 +114,7 @@ export default function AddSubscriptionScreen({ route, navigation }) {
       setShowSuccessModal(true);
 
     } catch (error) {
-      const message = error.response?.data?.message || 'Abonelik eklenirken hata oluştu.';
+      const message = error.response?.data?.message || t.subAddErrorMsg;
       showAlert(t.error, message);
     } finally {
       setIsLoading(false);
@@ -156,14 +156,14 @@ export default function AddSubscriptionScreen({ route, navigation }) {
             <View style={styles.modalIconContainer}>
               <Ionicons name="checkmark-circle" size={60} color={COLORS.accent} />
             </View>
-            <Text style={styles.modalTitle}>Başarılı!</Text>
-            <Text style={styles.modalMessage}>Abonelik başarıyla eklendi.</Text>
+            <Text style={styles.modalTitle}>{t.success}</Text>
+            <Text style={styles.modalMessage}>{t.subAddedSuccessMsg}</Text>
             <TouchableOpacity
               style={styles.modalButton}
               onPress={handleSuccessConfirm}
               activeOpacity={0.8}
             >
-              <Text style={styles.modalButtonText}>Tamam</Text>
+              <Text style={styles.modalButtonText}>{t.ok}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -283,25 +283,25 @@ export default function AddSubscriptionScreen({ route, navigation }) {
             style={styles.quickDateChip}
             onPress={() => setNextBillingDate(new Date())}
           >
-            <Text style={styles.quickDateText}>Bugün</Text>
+            <Text style={styles.quickDateText}>{t.today}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.quickDateChip}
             onPress={() => setNextBillingDate(addDays(new Date(), 7))}
           >
-            <Text style={styles.quickDateText}>+7 Gün</Text>
+            <Text style={styles.quickDateText}>{t.plus7Days}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.quickDateChip}
             onPress={() => setNextBillingDate(addMonths(new Date(), 1))}
           >
-            <Text style={styles.quickDateText}>+1 Ay</Text>
+            <Text style={styles.quickDateText}>{t.plus1Month}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.quickDateChip}
             onPress={() => setNextBillingDate(addYears(new Date(), 1))}
           >
-            <Text style={styles.quickDateText}>+1 Yıl</Text>
+            <Text style={styles.quickDateText}>{t.plus1Year}</Text>
           </TouchableOpacity>
         </View>
 
@@ -313,7 +313,7 @@ export default function AddSubscriptionScreen({ route, navigation }) {
             </View>
             <View>
               <Text style={styles.switchLabel}>{t.isTrial}</Text>
-              <Text style={styles.switchSub}>{isTrial ? 'Deneme süresi aktif' : 'Ücretsiz deneme değil'}</Text>
+              <Text style={styles.switchSub}>{isTrial ? t.trialActiveSub : t.trialInactiveSub}</Text>
             </View>
           </View>
           <Switch
@@ -375,25 +375,25 @@ export default function AddSubscriptionScreen({ route, navigation }) {
                 style={[styles.quickDateChip, styles.quickDateChipTrial]}
                 onPress={() => setTrialEndDate(addDays(new Date(), 3))}
               >
-                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>3 Gün</Text>
+                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days3}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.quickDateChip, styles.quickDateChipTrial]}
                 onPress={() => setTrialEndDate(addDays(new Date(), 7))}
               >
-                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>7 Gün</Text>
+                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days7}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.quickDateChip, styles.quickDateChipTrial]}
                 onPress={() => setTrialEndDate(addDays(new Date(), 14))}
               >
-                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>14 Gün</Text>
+                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days14}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.quickDateChip, styles.quickDateChipTrial]}
                 onPress={() => setTrialEndDate(addDays(new Date(), 30))}
               >
-                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>30 Gün</Text>
+                <Text style={[styles.quickDateText, { color: COLORS.warning }]}>{t.days30}</Text>
               </TouchableOpacity>
             </View>
           </View>

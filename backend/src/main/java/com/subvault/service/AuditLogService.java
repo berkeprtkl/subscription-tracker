@@ -1,12 +1,13 @@
 package com.subvault.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.subvault.entity.AuditLog;
 import com.subvault.repository.AuditLogRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Tüm önemli eylemleri audit_logs tablosuna kaydeden servis.
@@ -16,6 +17,7 @@ import java.util.UUID;
 public class AuditLogService {
 
     private final AuditLogRepository auditLogRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public AuditLogService(AuditLogRepository auditLogRepository) {
         this.auditLogRepository = auditLogRepository;
@@ -53,18 +55,64 @@ public class AuditLogService {
     }
 
     /**
-     * HTTP isteğinden IP adresini çıkarır (proxy desteği dahil).
+     * Yapılandırılmış JSON detay metni üretir (özet + değişiklikler + denenen değerler + anlık görüntü).
+     */
+    public String buildRichDetails(
+            String summary,
+            List<Map<String, Object>> changes,
+            Map<String, Object> attempted,
+            Map<String, Object> snapshot
+    ) {
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("summary", summary);
+            if (changes != null && !changes.isEmpty()) {
+                payload.put("changes", changes);
+            }
+            if (attempted != null && !attempted.isEmpty()) {
+                payload.put("attempted", attempted);
+            }
+            if (snapshot != null && !snapshot.isEmpty()) {
+                payload.put("snapshot", snapshot);
+            }
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            return summary;
+        }
+    }
+
+    public static Map<String, Object> changeEntry(String field, String label, Object oldValue, Object newValue) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("field", field);
+        entry.put("label", label);
+        entry.put("oldValue", oldValue != null ? String.valueOf(oldValue) : "—");
+        entry.put("newValue", newValue != null ? String.valueOf(newValue) : "—");
+        return entry;
+    }
+
+    /**
+     * HTTP isteğinden IP adresini çıkarır ve log enjeksiyonuna karşı temizler.
      */
     public static String extractIp(HttpServletRequest request) {
+        if (request == null) return "unknown";
+        String candidate = null;
         String xForwardedFor = request.getHeader("X-Forwarded-For");
         if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            // İlk IP adresi gerçek kullanıcının IP'sidir
-            return xForwardedFor.split(",")[0].trim();
+            candidate = xForwardedFor.split(",")[0].trim();
         }
-        String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isEmpty()) {
-            return xRealIp;
+        if (candidate == null || candidate.isEmpty()) {
+            String xRealIp = request.getHeader("X-Real-IP");
+            if (xRealIp != null && !xRealIp.isEmpty()) {
+                candidate = xRealIp.trim();
+            }
         }
-        return request.getRemoteAddr();
+        if (candidate == null || candidate.isEmpty()) {
+            candidate = request.getRemoteAddr();
+        }
+        if (candidate == null) return "unknown";
+        // İlk geçersiz karakterden sonrasını tamamen kes (Log Injection / XSS / Spoofing koruması)
+        String cleanPrefix = candidate.replaceFirst("(?s)[^0-9a-fA-F.:].*$", "");
+        if (cleanPrefix.isEmpty()) return "unknown";
+        return cleanPrefix.length() > 45 ? cleanPrefix.substring(0, 45) : cleanPrefix;
     }
 }

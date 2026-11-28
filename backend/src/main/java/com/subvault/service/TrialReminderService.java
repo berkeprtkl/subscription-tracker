@@ -24,9 +24,11 @@ public class TrialReminderService {
     private static final Logger log = LoggerFactory.getLogger(TrialReminderService.class);
 
     private final SubscriptionRepository subscriptionRepository;
+    private final AuditLogService auditLogService;
 
-    public TrialReminderService(SubscriptionRepository subscriptionRepository) {
+    public TrialReminderService(SubscriptionRepository subscriptionRepository, AuditLogService auditLogService) {
         this.subscriptionRepository = subscriptionRepository;
+        this.auditLogService = auditLogService;
     }
 
     /**
@@ -63,6 +65,21 @@ public class TrialReminderService {
                     subscription.getUser().getEmail(),
                     subscription.getPlatformName(),
                     subscription.getTrialEndDate()
+            );
+            // ─── Simülasyon: AuditLog kaydı oluştur (Admin panelinde görünür) ─
+            auditLogService.log(
+                    "USER",
+                    subscription.getUser().getEmail(),
+                    subscription.getUser().getId(),
+                    "TRIAL_REMINDER_SIMULATED",
+                    "SUBSCRIPTION",
+                    subscription.getId().toString(),
+                    "Deneme süresi bitiş hatırlatması simüle edildi: " + subscription.getPlatformName()
+                            + " (Bitiş: " + subscription.getTrialEndDate() + ")",
+                    "127.0.0.1",
+                    "SubVault-TrialReminder-CronJob",
+                    true,
+                    null
             );
             // ─── İleride: E-posta servisi buraya eklenecek ─────────────────
             // emailService.sendTrialExpiryWarning(subscription);

@@ -61,12 +61,12 @@ export default function LoginScreen({ navigation }) {
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      showCustomAlert('error', 'Eksik Bilgi', 'Lütfen tüm alanları doldurun.');
+      showCustomAlert('error', t.missingInfoTitle, t.fillAllFieldsMsg);
       return;
     }
 
     if (!isValidEmail(email.trim())) {
-      showCustomAlert('error', 'Geçersiz E-posta', 'Lütfen geçerli bir e-posta adresi giriniz (örn: ornek@gmail.com).');
+      showCustomAlert('error', t.invalidEmailTitle, t.invalidEmailMsg);
       return;
     }
 
@@ -74,8 +74,8 @@ export default function LoginScreen({ navigation }) {
     try {
       await login(email.trim(), password);
     } catch (error) {
-      const message = error.response?.data?.message || 'Giriş başarısız. Bilgilerinizi kontrol edin.';
-      showCustomAlert('error', 'Hata', message);
+      const message = error.response?.data?.message || t.loginFailedMsg;
+      showCustomAlert('error', t.error, message);
     } finally {
       setIsLoading(false);
     }
@@ -83,12 +83,12 @@ export default function LoginScreen({ navigation }) {
 
   const handleForgotPassword = async () => {
     if (!resetEmail.trim()) {
-      showCustomAlert('error', 'Eksik Bilgi', 'Lütfen e-posta adresinizi giriniz.');
+      showCustomAlert('error', t.missingInfoTitle, t.fillAllFieldsMsg);
       return;
     }
 
     if (!isValidEmail(resetEmail.trim())) {
-      showCustomAlert('error', 'Geçersiz Format', 'Lütfen geçerli bir e-posta formatı giriniz (örn: ornek@gmail.com).');
+      showCustomAlert('error', t.invalidEmailTitle, t.invalidEmailMsg);
       return;
     }
 
@@ -101,12 +101,12 @@ export default function LoginScreen({ navigation }) {
       // Güvenlik Standartı: İşlem başarılı da olsa, mail veritabanında olmasa da aynı mesajı gösteriyoruz.
       setForgotPasswordVisible(false);
       setResetEmail('');
-      showCustomAlert('success', 'Bilgilendirme', 'Eğer sistemimizde bu e-posta adresi kayıtlıysa, şifre sıfırlama bağlantısı gönderilmiştir.');
+      showCustomAlert('success', t.infoTitle, t.forgotPasswordSimulatedMsg);
 
     } catch (error) {
       // Sadece sunucu çöktüyse veya internet koptuysa bu hatayı göster
       setForgotPasswordVisible(false);
-      showCustomAlert('error', 'Bağlantı Hatası', 'Sunucuya ulaşılamadı veya bir hata oluştu. Lütfen daha sonra tekrar deneyin.');
+      showCustomAlert('error', t.connectionErrorTitle, t.connectionErrorMsg);
     } finally {
       setIsResetting(false);
     }
@@ -124,16 +124,16 @@ export default function LoginScreen({ navigation }) {
             <View style={[styles.modalIconContainer, { backgroundColor: COLORS.primary + '18' }]}>
               <Ionicons name="mail-unread-outline" size={36} color={COLORS.primary} />
             </View>
-            <Text style={styles.modalTitle}>Şifremi Unuttum</Text>
+            <Text style={styles.modalTitle}>{t.forgotPasswordTitle}</Text>
             <Text style={styles.modalMessage}>
-              Kayıtlı e-posta adresinizi girin, size bir şifre sıfırlama bağlantısı gönderelim.
+              {t.forgotPasswordDesc}
             </Text>
 
             <View style={[styles.inputWrapper, { width: '100%', marginBottom: 20 }]}>
               <Ionicons name="mail-outline" size={18} color={COLORS.textSecondary} style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="E-posta adresiniz"
+                placeholder={t.yourEmailPlaceholder}
                 placeholderTextColor={COLORS.textSecondary}
                 value={resetEmail}
                 onChangeText={setResetEmail}
@@ -151,7 +151,7 @@ export default function LoginScreen({ navigation }) {
                 }}
                 disabled={isResetting}
               >
-                <Text style={styles.modalCancelText}>İptal</Text>
+                <Text style={styles.modalCancelText}>{t.cancel}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -162,7 +162,7 @@ export default function LoginScreen({ navigation }) {
                 {isResetting ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
-                  <Text style={styles.modalConfirmText}>Gönder</Text>
+                  <Text style={styles.modalConfirmText}>{t.send}</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -193,7 +193,7 @@ export default function LoginScreen({ navigation }) {
               ]}
               onPress={() => setAlertVisible(false)}
             >
-              <Text style={styles.alertButtonText}>Tamam</Text>
+              <Text style={styles.alertButtonText}>{t.ok}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -210,7 +210,7 @@ export default function LoginScreen({ navigation }) {
             <Ionicons name="shield-checkmark" size={40} color="#FFFFFF" />
           </LinearGradient>
           <Text style={styles.appName}>SubVault</Text>
-          <Text style={styles.tagline}>Aboneliklerini akıllıca yönet</Text>
+          <Text style={styles.tagline}>{t.taglineLogin}</Text>
         </View>
 
         {/* ─── Form Kartı ─── */}
@@ -257,7 +257,7 @@ export default function LoginScreen({ navigation }) {
             onPress={() => setForgotPasswordVisible(true)}
             activeOpacity={0.7}
           >
-            <Text style={styles.forgotPasswordText}>Şifremi unuttum?</Text>
+            <Text style={styles.forgotPasswordText}>{t.forgotPasswordLink}</Text>
           </TouchableOpacity>
 
           {/* Giriş Butonu */}

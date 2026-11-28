@@ -22,6 +22,8 @@ public class SubscriptionResponse {
     private boolean isTrial;
     private LocalDate trialEndDate;
     private String category;
+    private BigDecimal monthlyTryEquivalent;
+    private BigDecimal tryExchangeRate;
 
     public SubscriptionResponse() {
     }
@@ -38,6 +40,22 @@ public class SubscriptionResponse {
         this.isTrial = isTrial;
         this.trialEndDate = trialEndDate;
         this.category = category;
+    }
+
+    public BigDecimal getMonthlyTryEquivalent() {
+        return monthlyTryEquivalent;
+    }
+
+    public void setMonthlyTryEquivalent(BigDecimal monthlyTryEquivalent) {
+        this.monthlyTryEquivalent = monthlyTryEquivalent;
+    }
+
+    public BigDecimal getTryExchangeRate() {
+        return tryExchangeRate;
+    }
+
+    public void setTryExchangeRate(BigDecimal tryExchangeRate) {
+        this.tryExchangeRate = tryExchangeRate;
     }
 
     public UUID getId() {

@@ -30,6 +30,29 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
 
     Page<AuditLog> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 
+    List<AuditLog> findTop10ByActorIdentifierOrderByCreatedAtDesc(String actorIdentifier);
+
+    @Query("SELECT a FROM AuditLog a WHERE " +
+           "(:search = '' OR " +
+           " LOWER(a.action) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(a.actorIdentifier) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(COALESCE(a.details, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(COALESCE(a.failureReason, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(COALESCE(a.ipAddress, '')) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+           "(:actorType = '' OR a.actorType = :actorType) AND " +
+           "(:filterSuccess = false OR a.success = :successVal) AND " +
+           "(:action = '' OR a.action = :action OR a.action LIKE CONCAT(:action, '%')) AND " +
+           "a.createdAt >= :since " +
+           "ORDER BY a.createdAt DESC")
+    Page<AuditLog> searchLogs(
+            @Param("search") String search,
+            @Param("actorType") String actorType,
+            @Param("filterSuccess") boolean filterSuccess,
+            @Param("successVal") boolean successVal,
+            @Param("action") String action,
+            @Param("since") LocalDateTime since,
+            Pageable pageable);
+
     long countByCreatedAtAfter(LocalDateTime after);
 
     long countBySuccessFalseAndCreatedAtAfter(LocalDateTime after);

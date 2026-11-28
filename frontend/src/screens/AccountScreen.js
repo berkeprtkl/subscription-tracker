@@ -117,7 +117,35 @@ export default function AccountScreen() {
     setShowEditModal(true);
   };
 
-  const closeEditModal = () => {
+  const logProfileAuditEvent = async (action, summary, failureReason) => {
+    try {
+      await api.post('/auth/audit-event', {
+        action,
+        summary,
+        failureReason,
+        success: false,
+        attemptedName: isEditingName ? editName : null,
+        attemptedEmail: isEditingEmail ? editEmail : null,
+        attemptedPasswordChange: isEditingPassword && editPassword !== '********',
+        attempted: {
+          'Durum': summary,
+          'Değiştirilmek İstenen Ad': isEditingName ? editName : '(Değiştirilmedi)',
+          'Değiştirilmek İstenen E-Posta': isEditingEmail ? editEmail : '(Değiştirilmedi)',
+          'Şifre Değişikliği Açıldı mı?': isEditingPassword ? 'Evet' : 'Hayır',
+          ...(failureReason ? { 'Hata / İptal Sebebi': failureReason } : {})
+        }
+      });
+    } catch (_) {}
+  };
+
+  const closeEditModal = (isSaved = false) => {
+    if (isSaved !== true && (isEditingName || isEditingEmail || isEditingPassword)) {
+      logProfileAuditEvent(
+        'PROFILE_EDIT_CANCELLED',
+        'Kullanıcı profil düzenleme penceresini kaydetmeden kapattı / iptal etti',
+        'Kullanıcı tarafından iptal edildi'
+      );
+    }
     setShowEditModal(false);
     setIsEditingName(false);
     setIsEditingEmail(false);
@@ -136,17 +164,36 @@ export default function AccountScreen() {
 
   // ─── DÜZENLEMEYİ İPTAL ETME FONKSİYONLARI ───
   const cancelEditName = () => {
+    if (editName.trim() !== (user?.name || '')) {
+      logProfileAuditEvent(
+        'PROFILE_EDIT_CANCELLED',
+        'Kullanıcı isim değişikliği işlemini iptal etti (' + (user?.name || '') + ' → ' + editName.trim() + ')',
+        'İsim düzenlemesi kullanıcı tarafından iptal edildi'
+      );
+    }
     setIsEditingName(false);
     setEditName(user?.name || '');
   };
 
   const cancelEditEmail = () => {
+    if (editEmail.trim().toLowerCase() !== (user?.email || '').toLowerCase()) {
+      logProfileAuditEvent(
+        'PROFILE_EDIT_CANCELLED',
+        'Kullanıcı e-posta değişikliği işlemini iptal etti (' + (user?.email || '') + ' → ' + editEmail.trim() + ')',
+        'E-posta düzenlemesi kullanıcı tarafından iptal edildi'
+      );
+    }
     setIsEditingEmail(false);
     setEditEmail(user?.email || '');
     setShowEmail(false);
   };
 
   const cancelEditPassword = () => {
+    logProfileAuditEvent(
+      'PROFILE_EDIT_CANCELLED',
+      'Kullanıcı şifre değiştirme işlemini iptal etti',
+      'Şifre düzenlemesi kullanıcı tarafından iptal edildi'
+    );
     setIsEditingPassword(false);
     setEditPassword('********');
     setShowPassword(false);
@@ -154,7 +201,12 @@ export default function AccountScreen() {
 
   const handleSaveInit = () => {
     if (isEditingEmail && !isValidEmail(editEmail.trim())) {
-      showCustomAlert('error', 'Geçersiz Format', 'Lütfen geçerli bir e-posta adresi giriniz (örn: ornek@gmail.com).');
+      logProfileAuditEvent(
+        'UPDATE_PROFILE_FAILED',
+        'Profil güncelleme sırasında geçersiz e-posta formatı girildi: ' + editEmail.trim(),
+        'Geçersiz e-posta formatı'
+      );
+      showCustomAlert('error', t.invalidEmailTitle, t.invalidEmailMsg);
       return;
     }
 
@@ -170,7 +222,12 @@ export default function AccountScreen() {
 
   const handleNewPasswordConfirmNext = () => {
     if (newPasswordConfirmValue !== editPassword) {
-      showCustomAlert('error', 'Eşleşmeyen Şifre', 'Girdiğiniz yeni şifreler birbiriyle eşleşmiyor.');
+      logProfileAuditEvent(
+        'UPDATE_PROFILE_FAILED',
+        'Profil şifre değiştirme adımında yeni şifre ile tekrarı eşleşmedi',
+        'Yeni şifre tekrarı eşleşmiyor'
+      );
+      showCustomAlert('error', t.passwordMismatchTitle, t.passwordMismatchMsg);
       return;
     }
 
@@ -181,7 +238,12 @@ export default function AccountScreen() {
 
   const handleConfirmSave = async () => {
     if (!currentPassword.trim()) {
-      showCustomAlert('error', 'Eksik Bilgi', 'Değişiklikleri kaydetmek için mevcut şifrenizi girmelisiniz.');
+      logProfileAuditEvent(
+        'UPDATE_PROFILE_FAILED',
+        'Profil güncelleme onayında mevcut şifre boş bırakıldı',
+        'Mevcut şifre girilmedi'
+      );
+      showCustomAlert('error', t.missingInfoTitle, t.enterCurrentPasswordMsg);
       return;
     }
 
@@ -206,18 +268,18 @@ export default function AccountScreen() {
       }
 
       setShowConfirmModal(false);
-      closeEditModal();
-      showCustomAlert('success', 'Başarılı!', 'Hesap bilgileriniz güvenle güncellendi.');
+      closeEditModal(true);
+      showCustomAlert('success', t.success, t.profileUpdatedMsg);
 
     } catch (error) {
       console.log('=== AXIOS HATA DETAYI ===');
       console.log('Status Code:', error.response?.status);
       console.log('Response Data:', error.response?.data);
 
-      const errorMsg = error.response?.data?.message || `Hata Oluştu (Kod: ${error.response?.status || 'Ağ Hatası'})`;
+      const errorMsg = error.response?.data?.message || `${t.error} (${error.response?.status || t.networkError})`;
 
       setShowConfirmModal(false);
-      setTimeout(() => showCustomAlert('error', 'Hata', errorMsg), Platform.OS === 'ios' ? 400 : 100);
+      setTimeout(() => showCustomAlert('error', t.error, errorMsg), Platform.OS === 'ios' ? 400 : 100);
     } finally {
       setIsSaving(false);
     }
@@ -241,10 +303,10 @@ export default function AccountScreen() {
           </LinearGradient>
           <View style={styles.profileInfo}>
             <View style={styles.nameRow}>
-              <Text style={styles.profileName}>{user?.name || 'Kullanıcı'}</Text>
+              <Text style={styles.profileName}>{user?.name || t.defaultUser}</Text>
               <View style={styles.verifiedBadge}>
                 <Ionicons name="checkmark-circle" size={14} color={COLORS.accent} />
-                <Text style={styles.verifiedText}>Aktif</Text>
+                <Text style={styles.verifiedText}>{t.active}</Text>
               </View>
             </View>
             <Text style={styles.profileEmail}>{user?.email || ''}</Text>
@@ -287,23 +349,23 @@ export default function AccountScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionLabel}>Sistem & Güvenlik</Text>
+        <Text style={styles.sectionLabel}>{t.systemAndSecurity}</Text>
         <View style={styles.section}>
           <View style={styles.infoRow}>
             <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.accent} />
-            <Text style={styles.infoText}>JWT Kimlik Doğrulama</Text>
-            <Text style={styles.infoBadge}>Güvenli</Text>
+            <Text style={styles.infoText}>{t.jwtAuthLabel}</Text>
+            <Text style={styles.infoBadge}>{t.secureBadge}</Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.infoRow}>
             <Ionicons name="server-outline" size={18} color={COLORS.textSecondary} />
-            <Text style={styles.infoText}>PostgreSQL Veritabanı</Text>
-            <Text style={styles.infoBadge}>Bağlı</Text>
+            <Text style={styles.infoText}>{t.postgresDbLabel}</Text>
+            <Text style={styles.infoBadge}>{t.connectedBadge}</Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.infoRow}>
             <Ionicons name="information-circle-outline" size={18} color={COLORS.textSecondary} />
-            <Text style={styles.infoText}>SubVault Sürümü</Text>
+            <Text style={styles.infoText}>{t.appVersionLabel}</Text>
             <Text style={[styles.infoBadge, { color: COLORS.textSecondary }]}>v1.0.0</Text>
           </View>
         </View>
@@ -320,26 +382,26 @@ export default function AccountScreen() {
           <View style={styles.menuBox}>
             <TouchableOpacity style={styles.menuItem} onPress={openEditModal}>
               <Ionicons name="create-outline" size={20} color={COLORS.text} style={{ marginRight: 10 }} />
-              <Text style={styles.menuItemText}>Hesabımı Düzenle</Text>
+              <Text style={styles.menuItemText}>{t.editAccountMenu}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
       </Modal>
 
       {/* HESABIMI DÜZENLE FORM MODALI */}
-      <Modal visible={showEditModal} transparent animationType="fade" onRequestClose={closeEditModal}>
+      <Modal visible={showEditModal} transparent animationType="fade" onRequestClose={() => closeEditModal()}>
         <View style={styles.modalOverlayCenter}>
           <View style={styles.editModalContent}>
 
             <View style={styles.editModalHeader}>
-              <Text style={styles.editModalTitle}>Hesabımı Düzenle</Text>
-              <TouchableOpacity onPress={closeEditModal}>
+              <Text style={styles.editModalTitle}>{t.editAccountMenu}</Text>
+              <TouchableOpacity onPress={() => closeEditModal()}>
                 <Ionicons name="close" size={24} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
 
             {/* İSİM ALANI */}
-            <Text style={styles.inputLabel}>İsim</Text>
+            <Text style={styles.inputLabel}>{t.name}</Text>
             <View style={[styles.inputWrapper, isEditingName && styles.inputWrapperActive]}>
               <Ionicons name="person-outline" size={18} color={COLORS.textSecondary} style={styles.inputIcon} />
               <TextInput
@@ -365,7 +427,7 @@ export default function AccountScreen() {
             </View>
 
             {/* E-POSTA ALANI */}
-            <Text style={styles.inputLabel}>E-posta</Text>
+            <Text style={styles.inputLabel}>{t.email}</Text>
             <View style={[styles.inputWrapper, isEditingEmail && styles.inputWrapperActive]}>
               <Ionicons name="mail-outline" size={18} color={COLORS.textSecondary} style={styles.inputIcon} />
               <TextInput
@@ -398,7 +460,7 @@ export default function AccountScreen() {
             </View>
 
             {/* ŞİFRE ALANI */}
-            <Text style={styles.inputLabel}>Şifre</Text>
+            <Text style={styles.inputLabel}>{t.password}</Text>
             <View style={[styles.inputWrapper, isEditingPassword && styles.inputWrapperActive]}>
               <Ionicons name="lock-closed-outline" size={18} color={COLORS.textSecondary} style={styles.inputIcon} />
               <TextInput
@@ -407,7 +469,7 @@ export default function AccountScreen() {
                 onChangeText={setEditPassword}
                 secureTextEntry={!isEditingPassword ? true : !showPassword}
                 editable={isEditingPassword}
-                placeholder="Yeni şifre girin..."
+                placeholder={t.newPasswordPlaceholder}
                 placeholderTextColor={COLORS.textSecondary}
               />
               {isEditingPassword && (
@@ -433,7 +495,7 @@ export default function AccountScreen() {
 
             {(isEditingName || isEditingEmail || isEditingPassword) && (
               <Text style={styles.helperText}>
-                Güncellemeyi kaydetmek için yeşil onay (✓) butonuna basın.
+                {t.pressGreenCheckHint}
               </Text>
             )}
           </View>
@@ -447,9 +509,9 @@ export default function AccountScreen() {
             <View style={[styles.confirmIconBg, { backgroundColor: COLORS.primary + '22' }]}>
               <Ionicons name="lock-open-outline" size={36} color={COLORS.primary} />
             </View>
-            <Text style={styles.modalTitle}>Yeni Şifreyi Doğrula</Text>
+            <Text style={styles.modalTitle}>{t.verifyNewPasswordTitle}</Text>
             <Text style={styles.modalDesc}>
-              Lütfen az önce oluşturduğunuz yeni şifreyi onaylamak için tekrar girin.
+              {t.verifyNewPasswordDesc}
             </Text>
 
             <View style={[styles.inputWrapper, { width: '100%', marginBottom: 20 }]}>
@@ -459,7 +521,7 @@ export default function AccountScreen() {
                 value={newPasswordConfirmValue}
                 onChangeText={setNewPasswordConfirmValue}
                 secureTextEntry={!showNewPasswordConfirmObj}
-                placeholder="Yeni şifre tekrar"
+                placeholder={t.repeatNewPasswordPh}
                 placeholderTextColor={COLORS.textSecondary}
               />
               <TouchableOpacity onPress={() => setShowNewPasswordConfirmObj(!showNewPasswordConfirmObj)} style={styles.iconBtn}>
@@ -469,10 +531,10 @@ export default function AccountScreen() {
 
             <View style={styles.modalButtons}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowNewPasswordConfirmModal(false)}>
-                <Text style={styles.modalCancelText}>Geri</Text>
+                <Text style={styles.modalCancelText}>{t.back}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: COLORS.primary }]} onPress={handleNewPasswordConfirmNext}>
-                <Text style={styles.modalConfirmText}>Devam Et</Text>
+                <Text style={styles.modalConfirmText}>{t.continueBtn}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -486,9 +548,9 @@ export default function AccountScreen() {
             <View style={styles.confirmIconBg}>
               <Ionicons name="shield-checkmark-outline" size={36} color={COLORS.accent} />
             </View>
-            <Text style={styles.modalTitle}>Kimliğinizi Doğrulayın</Text>
+            <Text style={styles.modalTitle}>{t.securityConfirmTitle}</Text>
             <Text style={styles.modalDesc}>
-              Değişiklikleri kaydetmek için lütfen şifrenizi girin.
+              {t.securityConfirmDesc}
             </Text>
 
             <View style={[styles.inputWrapper, { width: '100%', marginBottom: 20 }]}>
@@ -498,17 +560,17 @@ export default function AccountScreen() {
                 value={currentPassword}
                 onChangeText={setCurrentPassword}
                 secureTextEntry={true}
-                placeholder="Mevcut şifreniz"
+                placeholder={t.currentPasswordPh}
                 placeholderTextColor={COLORS.textSecondary}
               />
             </View>
 
             <View style={styles.modalButtons}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setShowConfirmModal(false)} disabled={isSaving}>
-                <Text style={styles.modalCancelText}>İptal</Text>
+                <Text style={styles.modalCancelText}>{t.cancel}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: COLORS.accent }]} onPress={handleConfirmSave} disabled={isSaving}>
-                {isSaving ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.modalConfirmText}>Onayla</Text>}
+                {isSaving ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.modalConfirmText}>{t.confirm}</Text>}
               </TouchableOpacity>
             </View>
           </View>
@@ -555,7 +617,7 @@ export default function AccountScreen() {
               style={[styles.alertBtn, { backgroundColor: alertType === 'success' ? COLORS.accent : COLORS.danger }]}
               onPress={() => setAlertVisible(false)}
             >
-              <Text style={styles.alertBtnText}>Tamam</Text>
+              <Text style={styles.alertBtnText}>{t.ok}</Text>
             </TouchableOpacity>
           </View>
         </View>

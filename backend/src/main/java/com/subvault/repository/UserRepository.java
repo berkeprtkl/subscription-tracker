@@ -33,6 +33,23 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             String email, String name, Pageable pageable);
 
     /**
+     * Belirli bir tarihten sonra kayıt olan kullanıcıları sayfalı getirir.
+     */
+    Page<User> findByCreatedAtAfter(LocalDateTime after, Pageable pageable);
+
+    /**
+     * Belirli bir tarihten sonra kayıt olan kullanıcılar içinde arama yapar.
+     */
+    @org.springframework.data.jpa.repository.Query(
+        "SELECT u FROM User u WHERE u.createdAt >= :after AND " +
+        "(LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%')))"
+    )
+    Page<User> findRecentUsersWithSearch(
+            @org.springframework.data.repository.query.Param("after") LocalDateTime after,
+            @org.springframework.data.repository.query.Param("search") String search,
+            Pageable pageable);
+
+    /**
      * Belirli tarihten sonra kayıt olan kullanıcı sayısı (admin istatistikleri için).
      */
     long countByCreatedAtAfter(LocalDateTime after);

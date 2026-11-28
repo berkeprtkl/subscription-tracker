@@ -28,6 +28,36 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
     List<Subscription> findByUserId(UUID userId);
 
     /**
+     * Admin paneli için: tüm abonelikleri filtreli ve sayfalı arar.
+     */
+    @Query(value = "SELECT s FROM Subscription s JOIN FETCH s.user u WHERE " +
+           "(:search = '' OR " +
+           " LOWER(s.platformName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(s.category) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+           "(:category = '' OR LOWER(s.category) = LOWER(:category)) AND " +
+           "(:filterCycle = false OR s.billingCycle = :billingCycle) AND " +
+           "(:filterTrial = false OR s.isTrial = :isTrial)",
+           countQuery = "SELECT COUNT(s) FROM Subscription s JOIN s.user u WHERE " +
+           "(:search = '' OR " +
+           " LOWER(s.platformName) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(s.category) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           " LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+           "(:category = '' OR LOWER(s.category) = LOWER(:category)) AND " +
+           "(:filterCycle = false OR s.billingCycle = :billingCycle) AND " +
+           "(:filterTrial = false OR s.isTrial = :isTrial)")
+    org.springframework.data.domain.Page<Subscription> searchAllForAdmin(
+            @Param("search") String search,
+            @Param("category") String category,
+            @Param("filterCycle") boolean filterCycle,
+            @Param("billingCycle") Subscription.BillingCycle billingCycle,
+            @Param("filterTrial") boolean filterTrial,
+            @Param("isTrial") boolean isTrial,
+            org.springframework.data.domain.Pageable pageable);
+
+    /**
      * Cron job için: is_trial=true olan ve trial_end_date belirli bir tarihe eşit olan abonelikleri getirir.
      * "Tam 2 gün kalmış" kontrolü için kullanılır.
      */
